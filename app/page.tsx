@@ -6,6 +6,9 @@ import WhyChooseUs from "@/component/WhyChooseUs/WhyChooseUs";
 import HotelsCarousel from "@/component/HotelsCarousel/HotelsCarousel";
 import HotelTourFeature from "@/component/HotelTourFeature/HotelTourFeature";
 import ClientFeedback from "@/component/ClientFeedback/ClientFeedback";
+import HotelFeatureHero from "@/component/HotelFeatureHero/HotelFeatureHero";
+import NewsFeedSection from "@/component/NewfeedSection/NewsFeedSection";
+import FooterSection from "@/component/Footer/Footer";
 export default function Home() {
   return (
     <>
@@ -18,6 +21,9 @@ export default function Home() {
 <HotelsCarousel/>
 <HotelTourFeature/>
 <ClientFeedback/>
+<HotelFeatureHero/>
+<NewsFeedSection/>
+<FooterSection/>
 </>
   );
 }

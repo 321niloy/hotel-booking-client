@@ -1,7 +1,7 @@
 // Color plate
 
 // green:   #78B800
-// black:   #1C1C1D
+// black:   #1C1C1D bg
 // white:   #FFFFFF
 
 
