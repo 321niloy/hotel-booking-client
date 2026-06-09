@@ -1,0 +1,26 @@
+// Color plate
+
+// green:   #78B800
+// black:   #1C1C1D
+// white:   #FFFFFF
+
+
+
+// font 
+//font-family: 'Playfair Display', serif; /* Headings */
+//font-family: 'Inter', sans-serif;       /* Body */
+
+
+
+// font sizes:
+// Luxury Stays Around the World      → 64px (H1)
+
+// Find Your Perfect Hotel            → 48px (H2) (Section/Component Title)
+
+// Top Destinations                   → 32px (H3)
+
+// Grand Palace Resort                → 24px (Card Title)
+
+// Experience comfort and elegance... → 16px (Paragraph)
+
+// Book Now                           → 16px (Button)
