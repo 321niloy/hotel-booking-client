@@ -7,9 +7,11 @@ import HotelsCarousel from "@/component/HotelsCarousel/HotelsCarousel";
 import HotelTourFeature from "@/component/HotelTourFeature/HotelTourFeature";
 import ClientFeedback from "@/component/ClientFeedback/ClientFeedback";
 import HotelFeatureHero from "@/component/HotelFeatureHero/HotelFeatureHero";
-import NewsFeedSection from "@/component/NewfeedSection/NewsFeedSection";
-import FooterSection from "@/component/Footer/Footer";
-export default function Home() {
+import NewsFeedSliderSection from "@/component/NewfeedSection/NewsFeedSection";
+
+export default async function Home() {
+
+
   return (
     <>
   <div className="flex justify-center items-center h-screen">
@@ -19,11 +21,10 @@ export default function Home() {
 <HotelShowcase/>
 <WhyChooseUs/>
 <HotelsCarousel/>
-<HotelTourFeature/>
+<HotelTourFeature/> 
 <ClientFeedback/>
 <HotelFeatureHero/>
-<NewsFeedSection/>
-<FooterSection/>
+<NewsFeedSliderSection/>
 </>
   );
 }

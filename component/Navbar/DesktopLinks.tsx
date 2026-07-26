@@ -2,6 +2,7 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 
 interface LinkItem {
   label: string;
@@ -9,12 +10,11 @@ interface LinkItem {
 }
 
 export default function DesktopLinks({ 
-  links, 
-  pathname 
+  links
 }: { 
   links: LinkItem[]; 
-  pathname: string; 
 }) {
+  const pathname = usePathname();
   return (
     <div className="hidden lg:flex items-center gap-1">
       {links.map((link) => {

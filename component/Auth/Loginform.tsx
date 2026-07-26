@@ -2,6 +2,10 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
+import { signIn } from "next-auth/react";
+import { useRouter } from "next/navigation";
+
+
 
 /* ── Inline SVG Component Icons ── */
 const EyeIcon = ({ open }: { open: boolean }) =>
@@ -32,7 +36,7 @@ const GithubIcon = () => (
   </svg>
 );
 
-export default function LoginForm() {
+export default async function LoginForm() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPass, setShowPass] = useState(false);
@@ -40,23 +44,55 @@ export default function LoginForm() {
   const [mounted, setMounted] = useState(false);
   const [focusedField, setFocusedField] = useState<string | null>(null);
   const [shake, setShake] = useState(false);
+  const router = useRouter();
+ 
+
+
 
   useEffect(() => {
     setMounted(true);
   }, []);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!email || !password) {
+
+const handleSubmit = async (e: React.FormEvent) => {
+  e.preventDefault();  // ✅ This must be called on the form event
+
+  if (!email || !password) {
+    setShake(true);
+    setTimeout(() => setShake(false), 600);
+    return;
+  }
+
+  try {
+    setLoading(true);
+
+    const res = await fetch(`${process.env.NEXT_PUBLIC_BACKEND_URL}/api/v1/auth/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, password }),
+    });
+
+    const data = await res.json();
+
+    if (data?.success) {
+      if (data?.data?.accessToken) {
+        localStorage.setItem("accessToken", data.data.accessToken);
+      }
+      router.push("/");
+    } else {
+      alert(data?.message || "Invalid email or password");
       setShake(true);
       setTimeout(() => setShake(false), 600);
-      return;
     }
-    setLoading(true);
-    // Replace with your real API endpoint login route
-    await new Promise((r) => setTimeout(r, 2000));
+  } catch (error: any) {
+    console.error(error);
+    alert("Something went wrong. Please try again.");
+    setShake(true);
+    setTimeout(() => setShake(false), 600);
+  } finally {
     setLoading(false);
-  };
+  }
+};
 
   return (
     <div className={`w-full max-w-md mx-4 relative z-10 transition-all duration-1000 ${mounted ? "opacity-100 translate-y-0" : "opacity-0 translate-y-8"} ${shake ? "anim-shake" : ""}`}>
@@ -145,7 +181,7 @@ export default function LoginForm() {
             ) : (
               <>
                 <span className="absolute inset-0 -translate-x-full group-hover:translate-x-full transition-transform duration-1000 bg-gradient-to-r from-transparent via-white/30 to-transparent skew-x-[-20deg]" />
-                <span className="relative z-10">Sign In</span>
+                <span className="relative z-10">LOGIN</span>
               </>
             )}
           </button>
@@ -159,11 +195,13 @@ export default function LoginForm() {
 
         {/* OAuth Social Buttons */}
         <div className="grid grid-cols-2 gap-3">
-          <button className="flex items-center justify-center gap-2 py-3 border border-white/10 rounded-xl bg-[#1C1C1D]/50 hover:bg-white/5 hover:border-white/20 transition-all duration-300 text-white font-medium text-sm">
+          <button onClick={(e) => { e.preventDefault(); signIn("google", { callbackUrl: "/" }); }} className="flex items-center justify-center gap-2 py-3 border border-white/10 rounded-xl bg-[#1C1C1D]/50 hover:bg-white/5 hover:border-white/20 transition-all duration-300 text-white font-medium text-sm"
+          
+          >
             <GoogleIcon />
             <span>Google</span>
           </button>
-          <button className="flex items-center justify-center gap-2 py-3 border border-white/10 rounded-xl bg-[#1C1C1D]/50 hover:bg-white/5 hover:border-white/20 transition-all duration-300 text-white font-medium text-sm">
+          <button onClick={(e) => { e.preventDefault(); signIn("github", { callbackUrl: "/" }); }} className="flex items-center justify-center gap-2 py-3 border border-white/10 rounded-xl bg-[#1C1C1D]/50 hover:bg-white/5 hover:border-white/20 transition-all duration-300 text-white font-medium text-sm">
             <GithubIcon />
             <span>GitHub</span>
           </button>

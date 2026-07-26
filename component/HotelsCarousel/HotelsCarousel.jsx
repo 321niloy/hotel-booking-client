@@ -3,10 +3,26 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import Link from "next/link";
 
-/* ─── Hotel Data ─── */
-const HOTELS = [
+/* ─── API config ─── */
+const API_URL = `${process.env.NEXT_PUBLIC_BACKEND_URL}/api/v1/hotels`;
+
+/* Rotate through a small set of badges since the API doesn't return one */
+const BADGE_ROTATION = [
+  "Best Seller",
+  "Top Rated",
+  "Premium",
+  "Fan Favorite",
+  "Editor's Pick",
+  "Scenic",
+  "Unique Stay",
+  "Bucket List",
+];
+
+/* Fallback content shown immediately, before the fetch resolves (and if it
+   fails) so the design never goes blank. Swapped out once real data loads. */
+const FALLBACK_HOTELS = [
   {
-    id: 1,
+    id: "fallback-1",
     name: "Le Grand Palais",
     city: "Paris, France",
     type: "Luxury Hotel",
@@ -19,7 +35,7 @@ const HOTELS = [
     badge: "Best Seller",
   },
   {
-    id: 2,
+    id: "fallback-2",
     name: "Shinjuku Sky Tower",
     city: "Tokyo, Japan",
     type: "Boutique Hotel",
@@ -32,7 +48,7 @@ const HOTELS = [
     badge: "Top Rated",
   },
   {
-    id: 3,
+    id: "fallback-3",
     name: "Burj Al Views",
     city: "Dubai, UAE",
     type: "5-Star Resort",
@@ -44,72 +60,34 @@ const HOTELS = [
     tags: ["Infinity Pool", "Butler", "Helipad"],
     badge: "Premium",
   },
-  {
-    id: 4,
-    name: "Ubud Jungle Villas",
-    city: "Bali, Indonesia",
-    type: "Private Villa",
-    rating: 4.9,
-    reviews: 2150,
-    price: "$95",
-    rooms: 16,
-    img: "https://images.unsplash.com/photo-1537996194471-e657df975ab4?w=900&q=85",
-    tags: ["Jungle View", "Yoga", "Spa"],
-    badge: "Fan Favorite",
-  },
-  {
-    id: 5,
-    name: "Manhattan Loft Hotel",
-    city: "New York, USA",
-    type: "Urban Luxury",
-    rating: 4.8,
-    reviews: 4100,
-    price: "$265",
-    rooms: 50,
-    img: "https://images.unsplash.com/photo-1496442226666-8d4d0e62e6e9?w=900&q=85",
-    tags: ["Skyline View", "Gym", "Rooftop"],
-    badge: "Editor's Pick",
-  },
-  {
-    id: 6,
-    name: "Santorini Cliffside",
-    city: "Santorini, Greece",
-    type: "Cliffside Resort",
-    rating: 4.9,
-    reviews: 1875,
-    price: "$310",
-    rooms: 18,
-    img: "https://images.unsplash.com/photo-1570077188670-e3a8d69ac5ff?w=900&q=85",
-    tags: ["Sea View", "Infinity Pool", "Suites"],
-    badge: "Scenic",
-  },
-  {
-    id: 7,
-    name: "Desert Rose Resort",
-    city: "Marrakech, Morocco",
-    type: "Desert Retreat",
-    rating: 4.7,
-    reviews: 1340,
-    price: "$145",
-    rooms: 22,
-    img: "https://images.unsplash.com/photo-1539008835657-9e8e9680c956?w=900&q=85",
-    tags: ["Desert Tour", "Pool", "Riad"],
-    badge: "Unique Stay",
-  },
-  {
-    id: 8,
-    name: "Maldives Over-Water",
-    city: "Malé, Maldives",
-    type: "Water Bungalow",
-    rating: 5.0,
-    reviews: 2200,
-    price: "$580",
-    rooms: 12,
-    img: "https://images.unsplash.com/photo-1573843981267-be1999ff37cd?w=900&q=85",
-    tags: ["Over-Water", "Snorkeling", "Butler"],
-    badge: "Bucket List",
-  },
 ];
+
+/* Map raw API hotel -> shape the card component expects */
+function mapHotel(raw, index) {
+  return {
+    id: raw._id,
+    name: raw.name,
+    city: `${raw.address?.city ?? ""}, ${raw.address?.country ?? ""}`,
+    type:
+      raw.stars >= 5
+        ? "5-Star Resort"
+        : raw.stars === 4
+        ? "Luxury Hotel"
+        : "Boutique Hotel",
+    rating: raw.rating,
+    // API only gives an array of review IDs, not a review count — using the
+    // array length as a stand-in. Swap this for a real count field if/when
+    // your API returns one.
+    reviews: raw.reviews?.length ?? 0,
+    // No price/rooms field in the API yet — placeholders until your backend
+    // adds them. Replace with raw.pricePerNight / raw.roomCount etc. later.
+    price: raw.price ? `$${raw.price}` : "$—",
+    rooms: raw.roomCount ?? "—",
+    img: raw.img,
+    tags: (raw.amenities ?? []).slice(0, 3),
+    badge: BADGE_ROTATION[index % BADGE_ROTATION.length],
+  };
+}
 
 /* ─── Icons ─── */
 const StarIcon = ({ filled }) => (
@@ -252,7 +230,7 @@ function HotelCard({ hotel, position, onClick, isCenter, isAdjacent }) {
               <span className="text-white/30 text-xs ml-1">/night</span>
             </div>
             <Link
-              href={`/hotels/${hotel.id}`}
+              href={`/rooms/${hotel.id}`}
               onClick={e => e.stopPropagation()}
               className="relative overflow-hidden group flex items-center gap-2 bg-[#78B800] hover:bg-[#89d100] text-[#1C1C1D] font-bold text-xs tracking-[0.2em] uppercase px-5 py-3 rounded-xl transition-all duration-300 hover:shadow-[0_0_25px_rgba(120,184,0,0.5)]"
             >
@@ -275,14 +253,48 @@ function HotelCard({ hotel, position, onClick, isCenter, isAdjacent }) {
 
 /* ─── Main Carousel ─── */
 export default function HotelsCarousel() {
-  const [active, setActive] = useState(0)
+  const [hotels, setHotels] = useState(FALLBACK_HOTELS);
+  const [error, setError] = useState(null);
+
+  const [active, setActive] = useState(0);
   const [dragging, setDragging] = useState(false);
   const [dragStart, setDragStart] = useState(0);
   const [visible, setVisible] = useState(false);
   const [autoPlay, setAutoPlay] = useState(true);
   const sectionRef = useRef(null);
   const autoRef = useRef(null);
-  const total = HOTELS.length;
+  const total = hotels.length;
+
+  /* ─── Fetch hotels from the API ─── */
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadHotels() {
+      try {
+        const res = await fetch(API_URL);
+        if (!res.ok) throw new Error(`Request failed with status ${res.status}`);
+        const json = await res.json();
+        if (!json.success) throw new Error(json.message || "Failed to load hotels");
+
+        // Destructure the fields we need straight out of the response
+        const { data: { result = [] } = {} } = json;
+        const mapped = result.map(mapHotel);
+
+        if (!cancelled && mapped.length > 0) {
+          setHotels(mapped);
+          setActive(0);
+        }
+      } catch (err) {
+        // Log for debugging, but keep showing the fallback hotels instead
+        // of blanking the page — check the browser console for this.
+        console.error("Failed to fetch hotels:", err);
+        if (!cancelled) setError(err.message || "Something went wrong");
+      }
+    }
+
+    loadHotels();
+    return () => { cancelled = true; };
+  }, []);
 
   /* Scroll reveal */
   useEffect(() => {
@@ -296,7 +308,7 @@ export default function HotelsCarousel() {
 
   /* Auto-play */
   useEffect(() => {
-    if (!autoPlay) return;
+    if (!autoPlay || total === 0) return;
     autoRef.current = setInterval(() => setActive(a => (a + 1) % total), 4000);
     return () => clearInterval(autoRef.current);
   }, [autoPlay, total]);
@@ -308,6 +320,7 @@ export default function HotelsCarousel() {
   };
 
   const go = useCallback((dir) => {
+    if (total === 0) return;
     pauseAuto();
     setActive(a => (a + dir + total) % total);
   }, [total]);
@@ -333,7 +346,6 @@ export default function HotelsCarousel() {
     return "far";
   };
 
-  /* visible window of cards */
   const cardIndices = Array.from({ length: total }, (_, i) => i);
 
   return (
@@ -392,7 +404,7 @@ export default function HotelsCarousel() {
             visible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-8"
           }`}
         >
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-6">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-6 mb-30">
             {/* Left */}
             <div>
               <div className="flex items-center gap-3 mb-3">
@@ -407,6 +419,11 @@ export default function HotelsCarousel() {
               <p className="text-white/35 text-base font-light mt-3 max-w-md leading-relaxed">
                 Curated properties across 120+ cities — each verified, rated, and loved by millions of travellers.
               </p>
+              {error && (
+                <p className="text-yellow-500/70 text-xs mt-2">
+                  Showing sample hotels — couldn't reach the API ({error}). Check the console for details.
+                </p>
+              )}
             </div>
 
             {/* Right — counter + nav */}
@@ -466,8 +483,8 @@ export default function HotelsCarousel() {
 
               return (
                 <HotelCard
-                  key={HOTELS[i].id}
-                  hotel={HOTELS[i]}
+                  key={hotels[i].id}
+                  hotel={hotels[i]}
                   position={pos}
                   isCenter={pos === "center"}
                   isAdjacent={pos === "adjacent"}
@@ -501,7 +518,7 @@ export default function HotelsCarousel() {
           {/* Dot indicators */}
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              {HOTELS.map((_, i) => (
+              {hotels.map((_, i) => (
                 <button
                   key={i}
                   onClick={() => { pauseAuto(); setActive(i); }}
@@ -521,7 +538,7 @@ export default function HotelsCarousel() {
                 key={`name-${active}`}
                 className="text-white/60 text-xs font-semibold tracking-wide anim-fade-up"
               >
-                {HOTELS[active].name}
+                {hotels[active].name}
               </span>
             </div>
 
@@ -575,17 +592,17 @@ export default function HotelsCarousel() {
             key={`overlay-name-${active}`}
             className="font-display text-xl font-bold text-white leading-tight mb-2 anim-fade-up"
           >
-            {HOTELS[active].name}
+            {hotels[active].name}
           </h4>
 
           {/* Desc */}
           <p className="text-white/35 text-[11px] leading-relaxed font-light mb-4">
-            {HOTELS[active].type} · {HOTELS[active].city}
+            {hotels[active].type} · {hotels[active].city}
           </p>
 
           {/* Mini dots */}
           <div className="flex items-center gap-1.5">
-            {HOTELS.map((_, i) => (
+            {hotels.map((_, i) => (
               <button
                 key={i}
                 onClick={() => { pauseAuto(); setActive(i); }}
